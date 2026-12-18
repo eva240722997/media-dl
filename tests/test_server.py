@@ -47,10 +47,10 @@ def test_what_the_page_refuses(tmp_path):
 
 
 def test_the_home_network_reaches_it_by_the_names_it_was_started_with_and_only_the_mac_shows_a_file(tmp_path, monkeypatch):
-    client, _ = app(tmp_path, trusted=("home.local", "10.0.0.38"))
+    client, _ = app(tmp_path, trusted=("home.local", "192.168.1.20"))
     away = {"Host": "home.local:18795"}
     assert client.get("/api/state", headers=away).json()["here"] is False
-    assert client.get("/api/state", headers={"Host": "10.0.0.38:18795"}).status_code == 200
+    assert client.get("/api/state", headers={"Host": "192.168.1.20:18795"}).status_code == 200
     (tmp_path / "a.mp4").write_bytes(b"x")
     ran = []
     monkeypatch.setattr(server.subprocess, "run", lambda cmd, check: ran.append(cmd))
