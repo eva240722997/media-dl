@@ -1,0 +1,33 @@
+[project]
+name = "media-dl"
+version = "0.1.0"
+description = "Paste a YouTube or Bilibili link, get an MP4, MP3 or WAV on this Mac"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168.1",
+    "uvicorn>=0.58.0",
+    "yt-dlp[default]>=2026.12.12",
+]
+
+[project.scripts]
+media-dl = "media_dl.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/media_dl"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "pytest>=9.2.0",
+    "ruff>=0.14",
+]
+
+[tool.ruff]
+line-length = 160
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

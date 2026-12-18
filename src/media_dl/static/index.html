@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频下载</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --line: #e3e6ec; --text: #1c2230; --dim: #6b7486; --accent: #2f6fed; --accent-text: #ffffff;
+    --ok: #1c9a5b; --bad: #d1433c; --soft: #eef2fb; --bar: #dfe4ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1218; --card: #171c25; --line: #262e3b; --text: #e3e8f1; --dim: #8a94a7; --accent: #5b93ff; --accent-text: #0b1020; --ok: #45c486; --bad: #f0625d; --soft: #1d2533; --bar: #283244; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 650; }
+  h1 span { font-size: 13px; font-weight: 400; color: var(--dim); margin-left: 10px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 26px 2px 8px; display: flex; gap: 8px; align-items: baseline; }
+  h2 span { font-weight: 400; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 16px; }
+  textarea { width: 100%; min-height: 58px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; color: inherit; background: var(--bg); }
+  textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--text); padding: 7px 14px; font: inherit; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button small { color: var(--dim); margin-left: 4px; }
+  .seg button.on { background: var(--accent); color: var(--accent-text); }
+  .seg button.on small { color: inherit; opacity: .8; }
+  select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; }
+  label.tick { display: inline-flex; gap: 6px; align-items: center; color: var(--text); cursor: pointer; }
+  label.tick small { color: var(--dim); }
+  .ends { margin-left: auto; display: inline-flex; gap: 10px; align-items: center; }
+  button.go { border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; padding: 8px 22px; cursor: pointer; }
+  button.go:disabled { opacity: .5; cursor: default; }
+  button.plain { border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 4px 10px; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; }
+  a.plain { border: 1px solid var(--line); border-radius: 7px; color: var(--text); font-size: 13px; padding: 4px 10px; white-space: nowrap; text-decoration: none; display: inline-block; }
+  .say { margin-top: 10px; font-size: 13.5px; color: var(--bad); min-height: 0; white-space: pre-wrap; }
+  .say:empty { display: none; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  .item .name { font-weight: 550; overflow-wrap: anywhere; }
+  .item .meta { grid-column: 1; font-size: 12.5px; color: var(--dim); overflow-wrap: anywhere; }
+  .item .meta.bad { color: var(--bad); }
+  .item .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 1px 6px; border-radius: 5px; background: var(--soft); color: var(--dim); margin-right: 6px; vertical-align: 1px; }
+  .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--bar); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s; }
+  .bar.busy i { width: 35% !important; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  .empty { color: var(--dim); font-size: 13.5px; padding: 6px 2px; }
+  @media (max-width: 520px) { .item { grid-template-columns: 1fr; } .item .acts { grid-row: auto; grid-column: 1; justify-content: flex-start; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>视频下载<span>B 站 · YouTube → MP4 · MP3 · WAV</span></h1>
+
+  <div class="card">
+    <textarea id="text" placeholder="把视频链接贴在这里。B 站的分享文字也行，多个链接一行一个。" autofocus></textarea>
+    <div class="row">
+      <div class="seg" id="kind">
+        <button data-v="mp4">MP4<small>视频</small></button>
+        <button data-v="mp3">MP3<small>音频</small></button>
+        <button data-v="wav">WAV<small>无损音频</small></button>
+      </div>
+      <select id="quality" title="画面最高到多清晰">
+        <option value="1080">最高 1080p</option>
+        <option value="720">最高 720p</option>
+        <option value="480">最高 480p</option>
+        <option value="best">不限（4K 也拿）</option>
+      </select>
+    </div>
+    <div class="row">
+      <label class="tick" title="用这台 Mac 上 Chrome 的登录状态去取视频。只发给 YouTube 或 B 站。"><input type="checkbox" id="chrome"> 用 Chrome 的登录 <small id="chromeHint">网站要求登录、或清晰度不够时</small></label>
+      <span class="ends">
+        <button class="plain" id="paste" hidden>粘贴</button>
+        <button class="go" id="go">下载</button>
+      </span>
+    </div>
+    <div class="say" id="say"></div>
+  </div>
+
+  <div id="jobsBox" hidden>
+    <h2>正在处理</h2>
+    <div id="jobs"></div>
+  </div>
+
+  <h2>已下载 <span id="where"></span></h2>
+  <div id="files"><div class="empty">还没有。</div></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const st = { kind: localStorage.getItem("dl.kind") || "mp4", state: null, timer: null };
+const size = n => n >= 1073741824 ? (n / 1073741824).toFixed(2) + " GB" : (n / 1048576).toFixed(1) + " MB";
+const clock = s => s == null ? "" : s >= 3600 ? Math.floor(s / 3600) + " 小时 " + Math.floor(s % 3600 / 60) + " 分" : s >= 60 ? Math.floor(s / 60) + " 分 " + Math.round(s % 60) + " 秒" : Math.round(s) + " 秒";
+const when = t => { const d = new Date(t * 1000), now = new Date(), p = n => String(n).padStart(2, "0"); const hm = p(d.getHours()) + ":" + p(d.getMinutes()); return d.toDateString() === now.toDateString() ? "今天 " + hm : (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 " + hm; };
+const SITE = { youtube: "YouTube", bilibili: "B 站" };
+const STATE = { waiting: "排队中", failed: "没下成", stopped: "停止了" };
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+function setKind(v) {
+  st.kind = v; localStorage.setItem("dl.kind", v);
+  for (const b of $("kind").children) b.classList.toggle("on", b.dataset.v === v);
+  $("quality").hidden = v !== "mp4";
+}
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  return { ok: r.ok, data: await r.json().catch(() => ({})) };
+}
+
+async function go(text, kind, quality, chrome) {
+  text = (text === undefined ? $("text").value : text).trim();
+  if (!text) { $("say").textContent = "先把链接贴进来。"; return; }
+  $("go").disabled = true; $("say").textContent = "";
+  try {
+    const { ok, data } = await post("/api/jobs", { text, kind: kind || st.kind, quality: quality || $("quality").value, chrome: chrome === undefined ? $("chrome").checked : chrome });
+    const refused = (data.refused || []).map(x => x.link + "\n  " + x.message).join("\n");
+    if (!ok) $("say").textContent = (data.refused || []).length > 1 ? refused : data.message || "没接住这个链接。";
+    else { $("say").textContent = refused; $("text").value = ""; }
+  } catch (e) { $("say").textContent = "连不上下载服务：它还开着吗？"; }
+  $("go").disabled = false;
+  await load();
+}
+
+function jobRow(j) {
+  const row = el("div", "item"), name = el("div", "name");
+  name.append(el("span", "tag", SITE[j.site] || j.site), el("span", "tag", j.kind.toUpperCase()), document.createTextNode(j.title || j.url));
+  const meta = el("div", "meta" + (j.state === "failed" ? " bad" : ""));
+  if (j.state === "running") meta.textContent = [j.stage, j.percent != null ? j.percent.toFixed(0) + "%" : "", j.speed ? size(j.speed) + "/秒" : "", j.eta ? "还要 " + clock(j.eta) : ""].filter(Boolean).join(" · ");
+  else meta.textContent = j.state === "failed" ? j.error : STATE[j.state] || j.state;
+  const acts = el("div", "acts");
+  if (j.state === "running" || j.state === "waiting") { const b = el("button", "plain", "停止"); b.onclick = async () => { await post(`/api/jobs/${j.id}/stop`); load(); }; acts.append(b); }
+  else { const b = el("button", "plain", "再试一次"); b.onclick = () => go(j.url, j.kind, j.quality || "1080", j.chrome); acts.append(b); }
+  row.append(name, acts, meta);
+  if (j.state === "running") { const bar = el("div", "bar" + (j.percent == null ? " busy" : "")), fill = el("i"); fill.style.width = (j.percent || 0) + "%"; bar.append(fill); row.append(bar); }
+  return row;
+}
+
+function fileRow(f, note, here) {
+  const row = el("div", "item"), name = el("div", "name", f.name);
+  const meta = el("div", "meta", [size(f.size), when(f.at), note].filter(Boolean).join(" · "));
+  const acts = el("div", "acts"), save = el("a", "plain", "保存到这台设备");
+  save.href = "/files/" + encodeURIComponent(f.name); save.download = f.name; acts.append(save);
+  if (here) { const b = el("button", "plain", "在访达中显示"); b.onclick = () => post("/api/reveal", { name: f.name }); acts.append(b); }
+  row.append(name, acts, meta);
+  return row;
+}
+
+function show() {
+  const s = st.state;
+  if (!s) return;
+  $("chrome").disabled = !s.chrome;
+  if (!s.chrome) { $("chrome").checked = false; $("chromeHint").textContent = "只能在 Mac 上打开这个页面时用"; }
+  const open = s.jobs.filter(j => j.state !== "done"), notes = Object.fromEntries(s.jobs.filter(j => j.state === "done" && j.file).map(j => [j.file, j.note]));
+  $("jobsBox").hidden = !open.length;
+  $("jobs").replaceChildren(...open.map(jobRow));
+  $("where").textContent = s.files.length ? `${s.files.length} 个，在这台 Mac 的 ${s.folder}` : "";
+  $("files").replaceChildren(...(s.files.length ? s.files.map(f => fileRow(f, notes[f.name], s.here)) : [el("div", "empty", "还没有。下好的文件留在这台 Mac 上，也可以从这里存到手机。")]));
+}
+
+async function load() {
+  clearTimeout(st.timer);
+  try { st.state = await (await fetch("/api/state")).json(); show(); } catch (e) { /* the service is away: the next try says so by itself */ }
+  const busy = st.state && st.state.jobs.some(j => j.state === "running" || j.state === "waiting");
+  if (!document.hidden) st.timer = setTimeout(load, busy ? 1000 : 5000);
+}
+
+for (const b of $("kind").children) b.onclick = () => setKind(b.dataset.v);
+$("quality").value = localStorage.getItem("dl.quality") || "1080";
+$("quality").onchange = () => localStorage.setItem("dl.quality", $("quality").value);
+$("go").onclick = () => go();
+$("text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } };
+if (navigator.clipboard && navigator.clipboard.readText) { $("paste").hidden = false; $("paste").onclick = async () => { try { $("text").value = await navigator.clipboard.readText(); $("text").focus(); } catch (e) { $("say").textContent = "浏览器没让读剪贴板：直接粘贴进来。"; } }; }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+setKind(st.kind);
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# what was downloaded stays on this Mac
+downloads/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
